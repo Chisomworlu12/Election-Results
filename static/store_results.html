@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Store New Results</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: Arial, sans-serif;
+        background: #f4f4f4;
+        padding: 30px;
+      }
+      h1 {
+        color: #2c3e50;
+        margin-bottom: 20px;
+      }
+      label {
+        display: block;
+        margin-bottom: 6px;
+        font-weight: bold;
+      }
+      select,
+      input {
+        width: 100%;
+        padding: 10px;
+        font-size: 15px;
+        border-radius: 6px;
+        border: 1px solid #ccc;
+        margin-bottom: 16px;
+      }
+      button {
+        padding: 10px 20px;
+        font-size: 15px;
+        border-radius: 6px;
+        border: none;
+        cursor: pointer;
+      }
+      .btn-add {
+        background: #27ae60;
+        color: white;
+        margin-bottom: 16px;
+      }
+      .btn-add:hover {
+        background: #1e8449;
+      }
+      .btn-submit {
+        background: #2c3e50;
+        color: white;
+      }
+      .btn-submit:hover {
+        background: #1a252f;
+      }
+      .btn-remove {
+        background: #e74c3c;
+        color: white;
+        padding: 6px 12px;
+        font-size: 13px;
+      }
+      .card {
+        background: white;
+        border-radius: 8px;
+        padding: 24px;
+        max-width: 600px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      }
+      .party-row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+      .party-row input {
+        margin-bottom: 0;
+      }
+      .success {
+        color: green;
+        margin-top: 16px;
+        font-weight: bold;
+      }
+      .error {
+        color: red;
+        margin-top: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Store New Results</h1>
+
+    <div class="card">
+      <label>Polling Unit</label>
+      <select id="unitSelect">
+        <option value="">-- Select a Polling Unit --</option>
+      </select>
+
+      <label>Entered By</label>
+      <input type="text" id="enteredBy" placeholder="Your name" />
+
+      <label>Party Results</label>
+      <div id="partyRows"></div>
+
+      <button class="btn-add" onclick="addPartyRow()">+ Add Party</button>
+      <br />
+      <button class="btn-submit" onclick="submitResults()">
+        Submit Results
+      </button>
+
+      <div id="message"></div>
+    </div>
+
+    <script>
+      async function loadPollingUnits() {
+        const res = await fetch("/api/polling-units/");
+        const units = await res.json();
+        const select = document.getElementById("unitSelect");
+        units.forEach((u) => {
+          const option = document.createElement("option");
+          option.value = u.uniqueid;
+          option.textContent = u.polling_unit_name;
+          select.appendChild(option);
+        });
+      }
+
+      function addPartyRow() {
+        const row = document.createElement("div");
+        row.className = "party-row";
+        row.innerHTML = `
+        <input type="text" placeholder="Party (e.g. APC)" />
+        <input type="number" placeholder="Score" min="0" />
+        <button class="btn-remove" onclick="this.parentElement.remove()">Remove</button>
+      `;
+        document.getElementById("partyRows").appendChild(row);
+      }
+
+      async function submitResults() {
+        const unitId = document.getElementById("unitSelect").value;
+        const enteredBy = document.getElementById("enteredBy").value.trim();
+        const rows = document.querySelectorAll(".party-row");
+        const message = document.getElementById("message");
+
+        if (!unitId) return alert("Please select a polling unit");
+        if (!enteredBy) return alert("Please enter your name");
+        if (!rows.length) return alert("Please add at least one party result");
+
+        const results = [];
+        for (const row of rows) {
+          const inputs = row.querySelectorAll("input");
+          const party = inputs[0].value.trim();
+          const score = parseInt(inputs[1].value);
+          if (!party || isNaN(score))
+            return alert("Fill in all party rows correctly");
+          results.push({ party_abbreviation: party, party_score: score });
+        }
+
+        const res = await fetch("/api/results/store", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            polling_unit_uniqueid: parseInt(unitId),
+            entered_by_user: enteredBy,
+            results,
+          }),
+        });
+
+        const data = await res.json();
+        if (res.ok) {
+          message.innerHTML = `<p class="success">✅ ${data.message}</p>`;
+          document.getElementById("partyRows").innerHTML = "";
+          document.getElementById("enteredBy").value = "";
+        } else {
+          message.innerHTML = `<p class="error">❌ ${data.detail}</p>`;
+        }
+      }
+
+      loadPollingUnits();
+      // Add 3 default party rows
+      addPartyRow();
+      addPartyRow();
+      addPartyRow();
+    </script>
+  </body>
+</html>

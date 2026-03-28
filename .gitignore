@@ -1,0 +1,4 @@
+venv/
+.env
+.bincom_test.sql
+bincom_test.sql

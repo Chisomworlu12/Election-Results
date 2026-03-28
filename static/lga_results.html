@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LGA Summed Results</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: Arial, sans-serif;
+        background: #f4f4f4;
+        padding: 30px;
+      }
+      h1 {
+        color: #2c3e50;
+        margin-bottom: 20px;
+      }
+      select,
+      button {
+        padding: 10px 16px;
+        font-size: 16px;
+        border-radius: 6px;
+        border: 1px solid #ccc;
+      }
+      button {
+        background: #2c3e50;
+        color: white;
+        border: none;
+        cursor: pointer;
+        margin-left: 10px;
+      }
+      button:hover {
+        background: #1a252f;
+      }
+      .card {
+        background: white;
+        border-radius: 8px;
+        padding: 24px;
+        margin-top: 24px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 16px;
+      }
+      th,
+      td {
+        padding: 12px 16px;
+        text-align: left;
+        border-bottom: 1px solid #eee;
+      }
+      th {
+        background: #2c3e50;
+        color: white;
+      }
+      tr:hover {
+        background: #f9f9f9;
+      }
+      .empty {
+        color: #888;
+        margin-top: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>LGA Summed Results</h1>
+
+    <div>
+      <select id="lgaSelect">
+        <option value="">-- Select an LGA --</option>
+      </select>
+      <button onclick="loadResults()">View Results</button>
+    </div>
+
+    <div id="output"></div>
+
+    <script>
+      async function loadLGAs() {
+        const res = await fetch("/api/lga/");
+        const lgas = await res.json();
+        const select = document.getElementById("lgaSelect");
+        lgas.forEach((l) => {
+          const option = document.createElement("option");
+          option.value = l.uniqueid;
+          option.textContent = l.lga_name;
+          select.appendChild(option);
+        });
+      }
+
+      async function loadResults() {
+        const id = document.getElementById("lgaSelect").value;
+        if (!id) return alert("Please select an LGA");
+
+        const res = await fetch(`/api/lga/${id}/results`);
+        const data = await res.json();
+        const output = document.getElementById("output");
+
+        if (!data.results.length) {
+          output.innerHTML = `<p class="empty">No results found for this LGA.</p>`;
+          return;
+        }
+
+        const total = data.results.reduce(
+          (sum, r) => sum + parseInt(r.total_score),
+          0,
+        );
+
+        output.innerHTML = `
+        <div class="card">
+          <h2>Summed Results — LGA ID: ${data.lga_id}</h2>
+          <table>
+            <thead><tr><th>Party</th><th>Total Score</th></tr></thead>
+            <tbody>
+              ${data.results.map((r) => `<tr><td>${r.party_abbreviation}</td><td>${r.total_score}</td></tr>`).join("")}
+              <tr style="font-weight:bold; background:#eef;">
+                <td>TOTAL</td><td>${total}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+      }
+
+      loadLGAs();
+    </script>
+  </body>
+</html>
